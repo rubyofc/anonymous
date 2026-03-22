@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>ANONYMOUS SYSTEM</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { background:black; color:#00ff9c; font-family: monospace; padding:20px; }
+input, button, select { width:100%; margin-top:10px; padding:10px; background:black; border:1px solid #00ff9c; color:#00ff9c;}
+button:hover { background:#00ff9c; color:black;}
+</style>
+</head>
+<body>
+
+<h2>ANONYMOUS SYSTEM</h2>
+
+<input id="user" placeholder="Usuário">
+<input id="pass" placeholder="Senha" type="password">
+<button onclick="login()">LOGIN</button>
+
+<hr>
+
+<input id="valor" placeholder="Valor">
+<select id="tipo">
+<option value="parceria">Parceria</option>
+<option value="normal">Normal</option>
+</select>
+<button onclick="calcular()">CALCULAR</button>
+
+<pre id="res"></pre>
+
+<canvas id="grafico"></canvas>
+
+<button onclick="exportar()">EXPORTAR CSV</button>
+
+<script>
+let token = "";
+let historico = [];
+
+async function login(){
+    let r = await fetch("/login", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({username:user.value,password:pass.value})
+    });
+    let d = await r.json();
+    token = d.token;
+    alert("Logado!");
+    carregar();
+}
+
+async function calcular(){
+    let r = await fetch("/calcular", {
+        method:"POST",
+        headers:{
+            "Content-Type":"application/json",
+            "Authorization":token
+        },
+        body:JSON.stringify({valor:parseFloat(valor.value),tipo:tipo.value})
+    });
+    let d = await r.json();
+    res.innerText = JSON.stringify(d,null,2);
+    carregar();
+}
+
+async function carregar(){
+    let r = await fetch("/historico",{headers:{Authorization:token}});
+    historico = await r.json();
+    gerarGrafico();
+}
+
+function gerarGrafico(){
+    new Chart(grafico,{
+        type:"bar",
+        data:{
+            labels:historico.map(x=>x.data),
+            datasets:[{label:"Valores",data:historico.map(x=>x.valor)}]
+        }
+    });
+}
+
+function exportar(){
+    let csv="valor,cliente,membro\n";
+    historico.forEach(x=>{
+        csv+=`${x.valor},${x.cliente},${x.membro}\n`;
+    });
+    let blob=new Blob([csv]);
+    let a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="relatorio.csv";
+    a.click();
+}
+</script>
+
+</body>
+</html>
